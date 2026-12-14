@@ -10,9 +10,9 @@ from pandas.tseries.offsets import MonthEnd
 from liiatools.cans_pipeline.spec import load_summary_sheet_column_order
 from liiatools.common import pipeline as pl
 from liiatools.common.constants import (
-    SessionNamesPanChildJoins,
-    SessionNamesPanCommissioningJoins,
-    SessionNamesPanSufficiencyJoins,
+    SessionNamesCDMChildJoins,
+    SessionNamesCDMCommissioningJoins,
+    SessionNamesCDMSufficiencyJoins,
     SessionNamesSufficiency,
 )
 from liiatools.common.data import DataContainer
@@ -179,21 +179,20 @@ def create_dim_fact_tables(
 def create_cdm_sufficiency_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanSufficiencyJoins
+        workspace_folder(), SessionNamesCDMSufficiencyJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanSufficiencyJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMSufficiencyJoins.INCOMING_FOLDER)
 
-    if "ssda903" in config.datasets:
-        ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
-        pl.move_files_for_sharing(
-            ssda903_reports_folder,
-            session_folder,
-            required_table_id=["episodes", "header", "uasc", "deprivation_of_liberty_order"],
-            )
+    ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
+    pl.move_files_for_sharing(
+        ssda903_reports_folder,
+        session_folder,
+        required_table_id=["episodes", "header", "uasc", "deprivation_of_liberty_order"],
+        )
 
     if "pnw_census" in allowed_datasets and "pnw_census" in config.datasets:
         pnw_census_reports_folder = opendir_location(workspace_folder(), "current/pnw_census/CDM")
@@ -235,10 +234,6 @@ def joins_cdm_sufficiency(
     log.info("Removing existing CDM_SUFFICIENCY file from the shared folder before processing a new one")
     existing_cdm_sufficiency_files = shared_folder().listdir("/")
     pl.remove_files("CDM_SUFFICIENCY", existing_cdm_sufficiency_files, shared_folder())
-
-    if "ssda903" not in config.datasets:
-        log.error("SSDA903 dataset not included in CDM config")
-        return
 
     episodes_file = next((f for f in files if episodes_pattern.search(f)), None)
 
@@ -432,21 +427,20 @@ def joins_cdm_sufficiency(
 def create_cdm_commissioning_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanCommissioningJoins
+        workspace_folder(), SessionNamesCDMCommissioningJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanCommissioningJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMCommissioningJoins.INCOMING_FOLDER)
 
-    if "ssda903" in config.datasets:
-        ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
-        pl.move_files_for_sharing(
-            ssda903_reports_folder,
-            session_folder,
-            required_table_id=["episodes"],
-            )
+    ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
+    pl.move_files_for_sharing(
+        ssda903_reports_folder,
+        session_folder,
+        required_table_id=["episodes"],
+        )
 
     if "pnw_census" in allowed_datasets and "pnw_census" in config.datasets:
         pnw_census_reports_folder = workspace_folder().makedirs("current/pnw_census/TRANSFORMED", recreate=True)
@@ -485,10 +479,6 @@ def joins_cdm_commissioning(
     log.info("Removing existing CDM_COMMISSIONING file from the shared folder before processing a new one")
     existing_cdm_commissioning_files = shared_folder().listdir("/")
     pl.remove_files("CDM_COMMISSIONING", existing_cdm_commissioning_files, shared_folder())
-
-    if "ssda903" not in config.datasets:
-        log.error("SSDA903 dataset not included in CDM config")
-        return
 
     episodes_file = next((f for f in files if episodes_pattern.search(f)), None)
 
@@ -592,21 +582,20 @@ def joins_cdm_commissioning(
 def create_cdm_child_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanChildJoins
+        workspace_folder(), SessionNamesCDMChildJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanChildJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMChildJoins.INCOMING_FOLDER)
 
-    if "ssda903" in config.datasets:
-        ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
-        pl.move_files_for_sharing(
-            ssda903_reports_folder,
-            session_folder,
-            required_table_id=["header", "episodes", "uasc", "oc2", "deprivation_of_liberty_order"],
-            )
+    ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
+    pl.move_files_for_sharing(
+        ssda903_reports_folder,
+        session_folder,
+        required_table_id=["header", "episodes", "uasc", "oc2", "deprivation_of_liberty_order"],
+        )
 
     if "cans" in allowed_datasets and "cans" in config.datasets:
         cans_reports_folder = workspace_folder().makedirs("current/cans/ENRICHED", recreate=True)
@@ -650,10 +639,6 @@ def joins_cdm_child(
     log.info("Removing existing CDM_CHILD file from the shared folder before processing a new one")
     existing_cdm_child_files = shared_folder().listdir("/")
     pl.remove_files("CDM_CHILD", existing_cdm_child_files, shared_folder())
-
-    if "ssda903" not in config.datasets:
-        log.error("SSDA903 dataset not included in CDM config")
-        return
     
     header_file = next((f for f in files if header_pattern.search(f)), None)
 

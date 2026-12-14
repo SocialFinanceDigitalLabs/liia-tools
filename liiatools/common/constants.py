@@ -39,7 +39,7 @@ class SessionNamesSufficiency(StrEnum):
 
 
 class SessionNamesPNWCensusJoins(StrEnum):
-    """Enum for sufficiency session folders."""
+    """Enum for PNW Census joins session folders."""
 
     INCOMING_FOLDER = "incoming"
 
@@ -68,17 +68,17 @@ class SessionNamesCANSMapping(StrEnum):
 
     INCOMING_FOLDER = "incoming"
 
-class SessionNamesPanSufficiencyJoins(StrEnum):
-    """Enum for PAN Sufficiency joins session folders."""
+class SessionNamesCDMSufficiencyJoins(StrEnum):
+    """Enum for CDM Sufficiency joins session folders."""
 
     INCOMING_FOLDER = "incoming"
 
-class SessionNamesPanCommissioningJoins(StrEnum):
-    """Enum for PAN Commissioning joins session folders."""
+class SessionNamesCDMCommissioningJoins(StrEnum):
+    """Enum for CDM Commissioning joins session folders."""
 
     INCOMING_FOLDER = "incoming"
 
-class SessionNamesPanChildJoins(StrEnum):
-    """Enum for PAN Child joins session folders."""
+class SessionNamesCDMChildJoins(StrEnum):
+    """Enum for CDM Child joins session folders."""
 
     INCOMING_FOLDER = "incoming"

@@ -10,7 +10,11 @@ from decouple import config as env_config
 
 from liiatools_pipeline.assets.common import pipeline_config
 from liiatools_pipeline.jobs.annex_a_org import deduplicate_annex_a
-from liiatools_pipeline.jobs.cans_org import cans_summary_columns
+from liiatools_pipeline.jobs.cans_org import (
+    cans_summary_columns,
+    cdm_cans_joins,
+    transform_cdm_cans_data,
+)
 from liiatools_pipeline.jobs.cin_org import cin_reports
 from liiatools_pipeline.jobs.common_la import (
     clean,
@@ -504,6 +508,7 @@ def full_clean_sensor(context):
             ),
         )
 
+
 @sensor(
     job=cans_summary_columns,
     description="Runs cans_summary_columns job once reports job is complete",
@@ -530,6 +535,34 @@ def cans_summary_columns_sensor(context):
             run_key=latest_run_id,
         )
 
+
+@sensor(
+    job=transform_cdm_cans_data,
+    description="Runs transform_cdm_cans_data job once reports job is complete",
+    default_status=DefaultSensorStatus.RUNNING,
+    minimum_interval_seconds=int(env_config("SENSOR_MIN_INTERVAL")),
+)
+def transform_cdm_cans_data_sensor(context):
+    run_records = context.instance.get_run_records(
+        filters=RunsFilter(
+            job_name=reports.name,
+            statuses=[DagsterRunStatus.SUCCESS],
+            tags={"dataset": "cans"},
+        ),
+        order_by="update_timestamp",
+        ascending=False,
+        limit=1000,
+    )
+
+    cdm_config = _create_cdm_config(["cans"], "cdm_cans_joins_sensor")
+
+    if run_records and "cans" in cdm_config.datasets:  # Ensure there is at least one run record and the CDM cans sensor is turned on
+        context.log.info(f"Run records found for CANS reports job")
+        latest_run_id = run_records[0].dagster_run.run_id  # Get the most recent run id
+        context.log.info(f"Run key: {latest_run_id}")
+        yield RunRequest(
+            run_key=latest_run_id,
+        )
 
 
 @sensor(
@@ -590,7 +623,7 @@ def sc_region_reports_sensor(context):
         )
 
 
-def _create_cdm_config(datasets, sensor_trigger_config_name):
+def _create_cdm_config(datasets: list, sensor_trigger_config_name: str):
     """
     Create a list of datasets for which the corresponding sensor is enabled in config.
     :param datasets: List of dataset names to check
@@ -649,8 +682,8 @@ def cdm_sufficiency_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "pnw_census", "placements_standard"], "cdm_sufficiency_joins_sensor")
 
-    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard
-    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard and CDM sufficiency sensor is enabled for ssda903
+    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_pnw}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -734,8 +767,8 @@ def cdm_commissioning_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "pnw_census", "placements_standard"], "cdm_commissioning_joins_sensor")
 
-    # Ensure there is at least one of each record
-    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard and CDM commissioning sensor is on for ssda903
+    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_pnw}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -747,7 +780,7 @@ def cdm_commissioning_joins_sensor(context):
                 }
             ),
         )
-
+    
 
 @sensor(
     job=cdm_child_joins,
@@ -789,9 +822,8 @@ def cdm_child_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "cans", "placements_standard"], "cdm_child_joins_sensor")
 
-
-    # Ensure there is at least one of each record
-    if (latest_run_id_cans or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either cans or placements_standard and CDM child sensor is on for ssda903
+    if (latest_run_id_cans or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_cans}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -803,3 +835,48 @@ def cdm_child_joins_sensor(context):
                 }
             ),
         )
+
+
+@sensor(
+    job=cdm_cans_joins,
+    description="Runs cdm_cans_joins job once transform_cdm_cans_data job is complete",
+    default_status=DefaultSensorStatus.RUNNING,
+    minimum_interval_seconds=int(env_config("SENSOR_MIN_INTERVAL")),
+)
+def cdm_cans_joins_sensor(context):
+    reports_run_records = context.instance.get_run_records(
+        filters=RunsFilter(
+            job_name=reports.name,
+            statuses=[DagsterRunStatus.SUCCESS],
+            tags={"dataset": "ssda903"},
+        ),
+        order_by="update_timestamp",
+        ascending=False,
+        limit=1000,
+    )
+    cans_run_records = context.instance.get_run_records(
+        filters=RunsFilter(
+            job_name=transform_cdm_cans_data.name,
+            statuses=[DagsterRunStatus.SUCCESS],
+        ),
+        order_by="update_timestamp",
+        ascending=False,
+        limit=1000,
+    )
+
+    # Get the most recent ssda903 & CANS run ids
+    latest_run_id_cans = cans_run_records[0].dagster_run.run_id if cans_run_records else None
+    latest_run_id_ssda903 = find_previous_matching_dataset_run(
+        reports_run_records,
+        "ssda903",
+    )
+
+    cdm_config = _create_cdm_config(["ssda903", "cans"], "cdm_cans_joins_sensor")
+
+    # Ensure there is at least one of each record
+    if latest_run_id_cans and latest_run_id_ssda903 and "cans" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
+        run_key = f"{latest_run_id_cans}_{latest_run_id_ssda903}"
+        context.log.info(f"Run key: {run_key}")
+        yield RunRequest(
+            run_key=run_key
+            )
