@@ -138,6 +138,8 @@ def transform_cans_data(
     Transform CANS data by pivoting it to be vertical instead of horizontal.
     It then applies the category mapping (getting the CANS category for each subcategory)
     and the summary sheet mapping to the pivoted data.
+    This is a prerequisite step before the CDM_CANS output can be created.
+    Outputs only go to the workspace folder (not the shared folder).
     """
     files = session_folder.listdir("/")
     log.info(f"Files in session folder: {files}")
@@ -207,7 +209,7 @@ def transform_cans_data(
         "session_folder": Out(FS),
     }
 )
-def create_cdm_cans_session_folder(config: CdmConfig) -> FS:
+def create_cdm_cans_session_folder() -> FS:
     session_folder, session_id = pl.create_session_folder(
         workspace_folder(), SessionNamesCANSMapping
     )
@@ -219,14 +221,13 @@ def create_cdm_cans_session_folder(config: CdmConfig) -> FS:
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
-    if "cans" in config.datasets:
-        current_folder = opendir_location(workspace_folder(), "current/cans/TRANSFORMED")
-        pl.move_files_for_sharing(
-            current_folder,
-            session_folder,
-        )
+    current_folder = opendir_location(workspace_folder(), "current/cans/TRANSFORMED")
+    pl.move_files_for_sharing(
+        current_folder,
+        session_folder,
+    )
 
-    if "ssda903" in allowed_datasets and "ssda903" in config.datasets:
+    if "ssda903" in allowed_datasets:
         ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
         pl.move_files_for_sharing(
             ssda903_reports_folder,
@@ -243,8 +244,7 @@ def create_cdm_cans_session_folder(config: CdmConfig) -> FS:
     },
 )
 def joins_cdm_cans(
-    session_folder: FS,
-    config: CdmConfig
+    session_folder: FS
 ):
     log.info("Checking necessary files are present...")
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
@@ -261,17 +261,13 @@ def joins_cdm_cans(
     existing_cdm_child_files = shared_folder().listdir("/")
     pl.remove_files("CDM_CANS", existing_cdm_child_files, shared_folder())
 
-    if "cans" not in config.datasets:
-        log.error("CANS dataset not included in CDM config")
-        return
-
     cans = next((f for f in files if cans_pattern.search(f)), None)
 
     if cans is None:
         log.error("No CANS file to open. Exiting run as CANS file not available")
         return
 
-    # If no SSDA903 or CANS terminate process
+    # If no SSDA903 terminate process
     if not any(
         pattern.search(f) for f in files for pattern in [episodes_pattern]):
         log.error("No SSDA903 files found: terminating process.")
@@ -281,17 +277,11 @@ def joins_cdm_cans(
     cans = open_file(session_folder, cans)
 
     # Check and process SSDA903 episodes file
-    if "ssda903" in allowed_datasets and "ssda903" in config.datasets:
-        if any(episodes_pattern.search(f) for f in files):
-            log.info("Joining CANS data with SSDA903 episodes data")
-            episodes_file = next(f for f in files if episodes_pattern.search(f))
-            episodes = open_file(session_folder, episodes_file)
-            cans = join_episodes_data(cans, episodes)
-        else:
-            log.error("No SSDA903 episodes data to join with CANS")
-            empty_episodes_cols = ["EPISODE_ID"]
-            for col in empty_episodes_cols:
-                cans[col] = None
+    if "ssda903" in allowed_datasets:
+        log.info("Joining CANS data with SSDA903 episodes data")
+        episodes_file = next(f for f in files if episodes_pattern.search(f))
+        episodes = open_file(session_folder, episodes_file)
+        cans = join_episodes_data(cans, episodes)
 
     # Export CANS files
     cans_dc = DataContainer({"CDM_CANS": cans})

@@ -557,7 +557,9 @@ def transform_cdm_cans_data_sensor(context):
         limit=1000,
     )
 
-    if run_records:  # Ensure there is at least one run record
+    cdm_config = _create_cdm_config(["cans"], "cdm_cans_joins_sensor")
+
+    if run_records and "cans" in cdm_config.datasets:  # Ensure there is at least one run record and the CDM cans sensor is turned on
         context.log.info(f"Run records found for CANS reports job")
         latest_run_id = run_records[0].dagster_run.run_id  # Get the most recent run id
         context.log.info(f"Run key: {latest_run_id}")
@@ -624,7 +626,7 @@ def sc_region_reports_sensor(context):
         )
 
 
-def _create_cdm_config(datasets, sensor_trigger_config_name):
+def _create_cdm_config(datasets: list, sensor_trigger_config_name: str):
     """
     Create a list of datasets for which the corresponding sensor is enabled in config.
     :param datasets: List of dataset names to check
@@ -683,8 +685,8 @@ def cdm_sufficiency_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "pnw_census", "placements_standard"], "cdm_sufficiency_joins_sensor")
 
-    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard
-    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard and CDM sufficiency sensor is enabled for ssda903
+    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_pnw}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -768,8 +770,8 @@ def cdm_commissioning_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "pnw_census", "placements_standard"], "cdm_commissioning_joins_sensor")
 
-    # Ensure there is at least one of each record
-    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either pnw_census or placements_standard and CDM commissioning sensor is on for ssda903
+    if (latest_run_id_pnw or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_pnw}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -823,8 +825,8 @@ def cdm_child_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "cans", "placements_standard"], "cdm_child_joins_sensor")
 
-    # Ensure there is at least one of each record
-    if (latest_run_id_cans or latest_run_id_placements_standard) and latest_run_id_ssda903:
+    # Ensure there is at least one ssda903 run and at least one run for either cans or placements_standard and CDM child sensor is on for ssda903
+    if (latest_run_id_cans or latest_run_id_placements_standard) and latest_run_id_ssda903 and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_ssda903}_{latest_run_id_cans}_{latest_run_id_placements_standard}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
@@ -875,17 +877,11 @@ def cdm_cans_joins_sensor(context):
     cdm_config = _create_cdm_config(["ssda903", "cans"], "cdm_cans_joins_sensor")
 
     # Ensure there is at least one of each record
-    if latest_run_id_cans and latest_run_id_ssda903:
+    if latest_run_id_cans and latest_run_id_ssda903 and "cans" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_cans}_{latest_run_id_ssda903}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
             run_key=run_key,
-            run_config=RunConfig(
-                ops={
-                    "create_cdm_cans_session_folder": cdm_config,
-                    "joins_cdm_cans": cdm_config,
-                }
-            ),
         )
 
 
