@@ -16,7 +16,6 @@ from liiatools_pipeline.assets.common import (
     shared_folder,
     workspace_folder,
 )
-from liiatools_pipeline.ops.common_config import CdmConfig
 from liiatools_pipeline.util.utility import opendir_location
 
 yaml = YAML()
@@ -29,7 +28,7 @@ log = get_dagster_logger()
         "session_folder": Out(FS),
     }
 )
-def create_cdm_placements_standard_session_folder(config: CdmConfig) -> FS:
+def create_cdm_placements_standard_session_folder() -> FS:
     session_folder, session_id = pl.create_session_folder(
         workspace_folder(), SessionNamesPanPlacementsStandardJoins
     )
@@ -41,14 +40,13 @@ def create_cdm_placements_standard_session_folder(config: CdmConfig) -> FS:
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
-    if "placements_standard" in config.datasets:
-        placements_standard_reports_folder = opendir_location(workspace_folder(), "current/placements_standard/CDM")
-        pl.move_files_for_sharing(
-            placements_standard_reports_folder,
-            session_folder,
-        )
+    placements_standard_reports_folder = opendir_location(workspace_folder(), "current/placements_standard/CDM")
+    pl.move_files_for_sharing(
+        placements_standard_reports_folder,
+        session_folder,
+    )
 
-    if "ssda903" in allowed_datasets and "ssda903" in config.datasets:
+    if "ssda903" in allowed_datasets:
         ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
         pl.move_files_for_sharing(
             ssda903_reports_folder,
@@ -65,8 +63,7 @@ def create_cdm_placements_standard_session_folder(config: CdmConfig) -> FS:
     },
 )
 def joins_cdm_placements_standard(
-    session_folder: FS,
-    config: CdmConfig
+    session_folder: FS
 ):
     log.info("Checking necessary files are present...")
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
@@ -83,16 +80,13 @@ def joins_cdm_placements_standard(
     existing_cdm_placements_standard_files = shared_folder().listdir("/")
     pl.remove_files("CDM_PLACEMENTS_STANDARD", existing_cdm_placements_standard_files, shared_folder())
 
-    if "placements_standard" not in config.datasets:
-        log.error("Placements Standard dataset not included in CDM config")
-        return
-
     placements_standard_file = next((f for f in files if placements_standard_pattern.search(f)), None)
-    if not placements_standard_file:
+
+    if placements_standard_file is None:
         log.error("No placements standard file to open. Exiting run as placements standard file not available")
         return
 
-    # If no Placements Standard or SSDA903 files, terminate process
+    # If no SSDA903 files, terminate process
     if not any(
         any(pattern.search(f) for f in files) for pattern in [episodes_pattern]
     ):
@@ -162,7 +156,7 @@ def joins_cdm_placements_standard(
     placements_standard = placements_standard[placements_standard_columns]
 
     # Check and process SSDA903 episodes file type
-    if "ssda903" in allowed_datasets and "ssda903" in config.datasets:
+    if "ssda903" in allowed_datasets:
         if any(episodes_pattern.search(f) for f in files):
             log.info("Joining SSDA903 episodes data with placements standard data")
             episodes_file = next(f for f in files if episodes_pattern.search(f))

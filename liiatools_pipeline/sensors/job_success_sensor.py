@@ -876,12 +876,12 @@ def cdm_cans_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "cans"], "cdm_cans_joins_sensor")
 
-    # Ensure there is at least one of each record
+    # Ensure there is at least one of each record and CDM cans sensor is on for both cans and ssda903
     if latest_run_id_cans and latest_run_id_ssda903 and "cans" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_cans}_{latest_run_id_ssda903}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
-            run_key=run_key,
+            run_key=run_key
         )
 
 
@@ -915,16 +915,10 @@ def cdm_placements_standard_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "placements_standard"], "cdm_placements_standard_joins_sensor")
 
-    # Ensure there is at least one of each record
-    if latest_run_id_placements_standard and latest_run_id_ssda903:
+    # Ensure there is at least one of each record and CDM placements standard sensor is on for both placements_standard and ssda903
+    if latest_run_id_placements_standard and latest_run_id_ssda903 and "placements_standard" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_placements_standard}_{latest_run_id_ssda903}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
-            run_key=run_key,
-            run_config=RunConfig(
-                ops={
-                    "create_cdm_placements_standard_session_folder": cdm_config,
-                    "joins_cdm_placements_standard": cdm_config,
-                }
-            ),
+            run_key=run_key
         )
