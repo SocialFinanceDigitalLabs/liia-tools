@@ -22,7 +22,6 @@ from liiatools.common.constants import SessionNamesCANSMapping
 from liiatools.common.data import DataContainer
 from liiatools.common.pipeline import open_file
 from liiatools_pipeline.assets.common import shared_folder, workspace_folder
-from liiatools_pipeline.ops.common_config import CdmConfig
 from liiatools_pipeline.util.utility import opendir_location
 
 yaml = YAML()

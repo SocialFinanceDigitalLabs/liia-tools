@@ -29,6 +29,9 @@ from liiatools_pipeline.jobs.common_org import (
     move_error_reports,
     reports,
 )
+from liiatools_pipeline.jobs.placements_standard_org import (
+    cdm_placements_standard_joins,
+)
 from liiatools_pipeline.jobs.pnw_census_org import (
     pnw_census_joins,
     transform_pan_pnw_census_data,
@@ -873,10 +876,49 @@ def cdm_cans_joins_sensor(context):
 
     cdm_config = _create_cdm_config(["ssda903", "cans"], "cdm_cans_joins_sensor")
 
-    # Ensure there is at least one of each record
+    # Ensure there is at least one of each record and CDM cans sensor is on for both cans and ssda903
     if latest_run_id_cans and latest_run_id_ssda903 and "cans" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
         run_key = f"{latest_run_id_cans}_{latest_run_id_ssda903}"
         context.log.info(f"Run key: {run_key}")
         yield RunRequest(
             run_key=run_key
-            )
+        )
+
+
+@sensor(
+    job=cdm_placements_standard_joins,
+    description="Runs cdm_placements_standard_joins job once reports job is complete",
+    default_status=DefaultSensorStatus.RUNNING,
+    minimum_interval_seconds=int(env_config("SENSOR_MIN_INTERVAL")),
+)
+def cdm_placements_standard_joins_sensor(context):
+    run_records = context.instance.get_run_records(
+        filters=RunsFilter(
+            job_name=reports.name,
+            statuses=[DagsterRunStatus.SUCCESS],
+            tags={"dataset": ["placements_standard", "ssda903"]},
+        ),
+        order_by="update_timestamp",
+        ascending=False,
+        limit=1000,
+    )
+
+    # Get the most recent placements_standard & ssda903 run ids
+    latest_run_id_placements_standard = find_previous_matching_dataset_run(
+        run_records,
+        "placements_standard",
+    )
+    latest_run_id_ssda903 = find_previous_matching_dataset_run(
+        run_records,
+        "ssda903",
+    )
+
+    cdm_config = _create_cdm_config(["ssda903", "placements_standard"], "cdm_placements_standard_joins_sensor")
+
+    # Ensure there is at least one of each record and CDM placements standard sensor is on for both placements_standard and ssda903
+    if latest_run_id_placements_standard and latest_run_id_ssda903 and "placements_standard" in cdm_config.datasets and "ssda903" in cdm_config.datasets:
+        run_key = f"{latest_run_id_placements_standard}_{latest_run_id_ssda903}"
+        context.log.info(f"Run key: {run_key}")
+        yield RunRequest(
+            run_key=run_key
+        )

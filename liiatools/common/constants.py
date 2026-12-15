@@ -82,3 +82,8 @@ class SessionNamesCDMChildJoins(StrEnum):
     """Enum for CDM Child joins session folders."""
 
     INCOMING_FOLDER = "incoming"
+
+class SessionNamesPanPlacementsStandardJoins(StrEnum):
+    """Enum for PAN Placements Standard joins session folders."""
+
+    INCOMING_FOLDER = "incoming"
