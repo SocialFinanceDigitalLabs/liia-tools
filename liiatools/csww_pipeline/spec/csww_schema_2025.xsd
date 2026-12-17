@@ -78,6 +78,7 @@
 	    <xs:element name="PersonBirthDate" type="xs:date" minOccurs="0" maxOccurs="1"/>
       <xs:element name="Sex" type="sextype" minOccurs="0" maxOccurs="1"/>
       <xs:element name="Ethnicity" type="ethnicitytype" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="QualInst" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="QualLevel" type="qualtype" minOccurs="0" maxOccurs="1"/>
       <xs:element name="StepUpGrad" type="yesnotype" minOccurs="0" maxOccurs="1"/>
 	    <xs:element name="OrgRole" type="roletype" minOccurs="0" maxOccurs="1"/>
